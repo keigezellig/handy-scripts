@@ -23,11 +23,15 @@ switch_it () {
 }
 
 MODE=$1
-if [ -z "$MODE" ] ; then echo "USAGE: switch-screen work|home" ; exit 1 ; fi
+if [ -z "$MODE" ] ; then echo "USAGE: switch-screen work|home <S/N left monitor> <S/N right monitor>" ; exit 1 ; fi
 
-RIGHT_MONITOR="6NG4FP3"
-LEFT_MONITOR="JNG4FP3"
+# RIGHT_MONITOR="6NG4FP3"
+# LEFT_MONITOR="JNG4FP3"
 
-if [ "$MODE" = "home" ] ; then switch_it $RIGHT_MONITOR "hdmi" ; switch_it $LEFT_MONITOR "usb" ; fi
-if [ "$MODE" = "work" ] ; then switch_it $RIGHT_MONITOR "usb" ; switch_it $LEFT_MONITOR "hdmi" ; fi
+LEFT_MONITOR=$2
+RIGHT_MONITOR=$3
+
+
+if [ "$MODE" = "home" ] ; then switch_it $RIGHT_MONITOR hdmi ; switch_it $LEFT_MONITOR usb ; fi
+if [ "$MODE" = "work" ] ; then switch_it $RIGHT_MONITOR usb ; switch_it $LEFT_MONITOR hdmi ; fi
 
