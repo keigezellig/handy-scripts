@@ -1,5 +1,18 @@
 #!/bin/sh
 
+# Prints the ID to address a monitor by: on macOS BetterDisplay needs the tag ID,
+# which is looked up from the serial number; on Linux ddcutil takes the serial number itself
+lookup_id () {
+    SERIAL=$1
+
+    if [ "$(uname)" = "Darwin" ]; then
+        betterdisplaycli get -alphanumericSerial="$SERIAL" -identifier=tagID 2>/dev/null || {
+            echo "No display found with serial number $SERIAL" >&2 ; return 1 ; }
+    else
+        echo "$SERIAL"
+    fi
+}
+
 switch_it () {
     SCREEN_ID=$1
     INPUT_SOURCE=$2
@@ -15,21 +28,29 @@ switch_it () {
   
     if [ "$VCP_VALUE" = "0xff" ] ; then echo "Invalid input source (choose from usb, dp, hdmi)" ; exit 1 ; fi
 
-    # TODO: CLI doesn't work nicely
-    # if [ "$OS" = "Darwin" ] ; then COMMAND="/Applications/BetterDisplay.app/Contents/MacOS/BetterDisplay set -namelike=$SCREEN_ID -feature=ddc -vcp=$VCP_FEATURE -value=$VCP_VALUE" ; fi    
-    if [ "$OS" = "Linux" ] ; then COMMAND="ddcutil setvcp $VCP_FEATURE $VCP_VALUE --sn $SCREEN_ID" ; fi
-
-    $($COMMAND)
+    if [ "$OS" = "Darwin" ]; then
+        betterdisplaycli set \
+            -tagID="$SCREEN_ID" \
+            -feature=ddc \
+            -vcp="$VCP_FEATURE" \
+            -value="$VCP_VALUE"
+    elif [ "$OS" = "Linux" ]; then
+        ddcutil setvcp "$VCP_FEATURE" "$VCP_VALUE" --sn "$SCREEN_ID"
+    fi
 }
 
 MODE=$1
-if [ -z "$MODE" ] ; then echo "USAGE: switch-screen work|home <S/N left monitor> <S/N right monitor>" ; exit 1 ; fi
+if [ -z "$MODE" ] ; then
+    echo "USAGE: switch-screen work|home <S/N left monitor> <S/N right monitor>"
+    exit 1
+fi
 
-# RIGHT_MONITOR="6NG4FP3"
-# LEFT_MONITOR="JNG4FP3"
+# RIGHT_MONITOR="6NG4FP3" tagId 3
+# LEFT_MONITOR="JNG4FP3" tagId 2
 
-LEFT_MONITOR=$2
-RIGHT_MONITOR=$3
+# Look up both monitors before switching either, so a bad serial number switches nothing
+LEFT_MONITOR=$(lookup_id "$2") || exit 1
+RIGHT_MONITOR=$(lookup_id "$3") || exit 1
 
 
 if [ "$MODE" = "home" ] ; then switch_it $RIGHT_MONITOR hdmi ; switch_it $LEFT_MONITOR usb ; fi
