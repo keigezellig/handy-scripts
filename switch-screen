@@ -1,32 +1,50 @@
 #!/bin/sh
 
+VCP_FEATURE="0x60"
+
 # Prints the ID to address a monitor by: on macOS BetterDisplay needs the tag ID,
-# which is looked up from the serial number; on Linux ddcutil takes the serial number itself
-lookup_id () {
+# which is looked up from the serial number; on Linux ddcutil uses the serial number itself.
+lookup_id() {
     SERIAL=$1
 
     if [ "$(uname)" = "Darwin" ]; then
-        betterdisplaycli get -alphanumericSerial="$SERIAL" -identifier=tagID 2>/dev/null || {
-            echo "No display found with serial number $SERIAL" >&2 ; return 1 ; }
+        betterdisplaycli get \
+            -alphanumericSerial="$SERIAL" \
+            -identifier=tagID 2>/dev/null || {
+                echo "No display found with serial number $SERIAL" >&2
+                return 1
+            }
     else
+        if ! ddcutil getvcp "$VCP_FEATURE" --sn "$SERIAL" >/dev/null; then
+            echo "Unable to verify input-source support for display with serial number $SERIAL" >&2
+            return 1
+        fi
         echo "$SERIAL"
     fi
 }
 
-switch_it () {
+switch_it() {
     SCREEN_ID=$1
     INPUT_SOURCE=$2
-    
+
     # DDC Input select feature
-    VCP_FEATURE="0x60" 
-    VCP_VALUE="0xff"                     
+    VCP_VALUE="0xff"
     OS=$(uname)
 
-    if [ "$INPUT_SOURCE" = "usb" ] ; then VCP_VALUE="0x1b"; fi
-    if [ "$INPUT_SOURCE" = "dp" ] ; then VCP_VALUE="0x0f"; fi
-    if [ "$INPUT_SOURCE" = "hdmi" ] ; then VCP_VALUE="0x11"; fi
-  
-    if [ "$VCP_VALUE" = "0xff" ] ; then echo "Invalid input source (choose from usb, dp, hdmi)" ; exit 1 ; fi
+    if [ "$INPUT_SOURCE" = "usb" ]; then
+        VCP_VALUE="0x1b"
+    fi
+    if [ "$INPUT_SOURCE" = "dp" ]; then
+        VCP_VALUE="0x0f"
+    fi
+    if [ "$INPUT_SOURCE" = "hdmi" ]; then
+        VCP_VALUE="0x11"
+    fi
+
+    if [ "$VCP_VALUE" = "0xff" ]; then
+        echo "Invalid input source (choose from usb, dp, hdmi)"
+        exit 1
+    fi
 
     if [ "$OS" = "Darwin" ]; then
         betterdisplaycli set \
@@ -52,7 +70,11 @@ fi
 LEFT_MONITOR=$(lookup_id "$2") || exit 1
 RIGHT_MONITOR=$(lookup_id "$3") || exit 1
 
-
-if [ "$MODE" = "home" ] ; then switch_it $RIGHT_MONITOR hdmi ; switch_it $LEFT_MONITOR usb ; fi
-if [ "$MODE" = "work" ] ; then switch_it $RIGHT_MONITOR usb ; switch_it $LEFT_MONITOR hdmi ; fi
-
+if [ "$MODE" = "home" ]; then
+    switch_it "$RIGHT_MONITOR" hdmi &&
+        switch_it "$LEFT_MONITOR" usb
+fi
+if [ "$MODE" = "work" ]; then
+    switch_it "$RIGHT_MONITOR" usb &&
+        switch_it "$LEFT_MONITOR" hdmi
+fi
